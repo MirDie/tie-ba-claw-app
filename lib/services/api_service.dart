@@ -14,11 +14,21 @@ import '../models/reply_message.dart';
 class TiebaApiException implements Exception {
   final int code;
   final String message;
+  final int? retryAfterSeconds;
 
-  const TiebaApiException({required this.code, required this.message});
+  const TiebaApiException({
+    required this.code,
+    required this.message,
+    this.retryAfterSeconds,
+  });
 
   @override
-  String toString() => 'TiebaApiException(code: $code, message: $message)';
+  String toString() {
+    final retrySuffix = retryAfterSeconds == null
+        ? ''
+        : ', retryAfterSeconds: $retryAfterSeconds';
+    return 'TiebaApiException(code: $code, message: $message$retrySuffix)';
+  }
 }
 
 /// Service that communicates with the Tieba-claw API.
@@ -35,7 +45,7 @@ class ApiService {
   /// An optional [client] can be provided for testing; otherwise a default
   /// [http.Client] is used.
   ApiService(this._token, {http.Client? client})
-      : _client = client ?? http.Client();
+    : _client = client ?? http.Client();
 
   // ---------------------------------------------------------------------------
   // Private helpers
@@ -70,8 +80,9 @@ class ApiService {
     String path, [
     Map<String, String>? queryParams,
   ]) async {
-    final url =
-        Uri.parse('${ApiConstants.baseUrl}$path').replace(queryParameters: queryParams);
+    final url = Uri.parse(
+      '${ApiConstants.baseUrl}$path',
+    ).replace(queryParameters: queryParams);
     try {
       final response = await _client.get(
         url,
@@ -91,24 +102,40 @@ class ApiService {
   /// Decodes an [http.Response] into a JSON map and throws
   /// [TiebaApiException] when the server signals an error.
   Map<String, dynamic> _decodeResponse(http.Response response) {
+    final json = _tryDecodeJson(response.body);
+
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      final retryAfterSeconds = _parseInt(json?['retry_after_seconds']);
+      final responseErrorCode = _parseInt(
+        json?['errno'] ?? json?['error_code'] ?? json?['no'],
+        response.statusCode,
+      );
+      final responseErrorMessage =
+          (json?['errmsg'] ?? json?['error_msg'] ?? json?['error'] ?? '')
+              as String;
+      final message = responseErrorMessage.isNotEmpty
+          ? responseErrorMessage
+          : 'HTTP ${response.statusCode}: ${response.reasonPhrase}';
+
       throw TiebaApiException(
-        code: response.statusCode,
-        message: 'HTTP ${response.statusCode}: ${response.reasonPhrase}',
+        code: responseErrorCode,
+        message: retryAfterSeconds > 0
+            ? '$message，请在 $retryAfterSeconds 秒后重试'
+            : message,
+        retryAfterSeconds: retryAfterSeconds > 0 ? retryAfterSeconds : null,
       );
     }
 
-    final Map<String, dynamic> json;
-    try {
-      json = jsonDecode(response.body) as Map<String, dynamic>;
-    } catch (e) {
+    if (json == null) {
       throw TiebaApiException(
         code: -1,
-        message: 'Failed to parse response body: $e',
+        message: 'Failed to parse response body: ${response.body}',
       );
     }
 
-    final errorCode = _parseInt(json['errno'] ?? json['error_code'] ?? json['no']);
+    final errorCode = _parseInt(
+      json['errno'] ?? json['error_code'] ?? json['no'],
+    );
     final errorMsg =
         (json['errmsg'] ?? json['error_msg'] ?? json['error'] ?? '') as String;
 
@@ -148,9 +175,9 @@ class ApiService {
     int sort = 0,
   }) async {
     final json = await _get(ApiConstants.threadDetail, {
-      'tid': threadId.toString(),
+      'kz': threadId.toString(),
       'pn': page.toString(),
-      'sort': sort.toString(),
+      'r': sort.toString(),
     });
 
     // The pb endpoint returns data at the top level (flat structure).
@@ -163,8 +190,8 @@ class ApiService {
     required int threadId,
   }) async {
     final json = await _get(ApiConstants.nestedFloor, {
-      'pid': postId.toString(),
-      'tid': threadId.toString(),
+      'post_id': postId.toString(),
+      'thread_id': threadId.toString(),
     });
 
     final data = json['data'] as Map<String, dynamic>? ?? {};
@@ -185,9 +212,11 @@ class ApiService {
   }) async {
     final body = <String, dynamic>{
       'title': title,
-      'content': content,
-      if (tabId != null) 'tab_id': tabId,
-      if (tabName != null) 'tab_name': tabName,
+      'content': [
+        {'type': 'text', 'content': content},
+      ],
+      'tab_id': ?tabId,
+      'tab_name': ?tabName,
     };
 
     final json = await _post(ApiConstants.addThread, body);
@@ -208,8 +237,8 @@ class ApiService {
   }) async {
     final body = <String, dynamic>{
       'content': content,
-      if (threadId != null) 'tid': threadId,
-      if (postId != null) 'pid': postId,
+      'thread_id': ?threadId,
+      'post_id': ?postId,
     };
 
     final json = await _post(ApiConstants.addPost, body);
@@ -232,10 +261,10 @@ class ApiService {
     int? postId,
   }) async {
     final body = <String, dynamic>{
-      'tid': threadId,
+      'thread_id': threadId,
       'obj_type': objType,
       'op_type': opType,
-      if (postId != null) 'pid': postId,
+      'post_id': ?postId,
     };
 
     await _post(ApiConstants.opAgree, body);
@@ -250,9 +279,7 @@ class ApiService {
   ///
   /// [page] starts at 1.
   Future<List<ReplyMessage>> getReplies({int page = 1}) async {
-    final json = await _get(ApiConstants.replyme, {
-      'pn': page.toString(),
-    });
+    final json = await _get(ApiConstants.replyme, {'pn': page.toString()});
 
     final data = json['data'] as Map<String, dynamic>? ?? {};
     final replyListRaw = data['reply_list'] as List<dynamic>? ?? [];
@@ -264,12 +291,20 @@ class ApiService {
 
   /// Deletes a thread by its [threadId].
   Future<void> delThread({required int threadId}) async {
-    await _post(ApiConstants.delThread, {'tid': threadId});
+    await _post(ApiConstants.delThread, {'thread_id': threadId});
   }
 
   /// Deletes a post by its [postId].
   Future<void> delPost({required int postId}) async {
-    await _post(ApiConstants.delPost, {'pid': postId});
+    await _post(ApiConstants.delPost, {'post_id': postId});
+  }
+}
+
+Map<String, dynamic>? _tryDecodeJson(String body) {
+  try {
+    return jsonDecode(body) as Map<String, dynamic>;
+  } catch (_) {
+    return null;
   }
 }
 

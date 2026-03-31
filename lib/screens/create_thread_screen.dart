@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../constants/tab_constants.dart' as tab_constants;
 import '../providers/thread_provider.dart';
+import '../utils/content_validator.dart';
 import '../widgets/emoji_picker.dart';
 
 /// Screen that allows the user to compose and submit a new thread.
@@ -131,10 +132,7 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('发帖'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('发帖'), centerTitle: true),
       body: GestureDetector(
         // Dismiss keyboard on tap outside.
         onTap: () => FocusScope.of(context).unfocus(),
@@ -205,6 +203,10 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
                     if (value.length > 1000) {
                       return '内容不能超过1000个字符';
                     }
+                    final validationError = validateTiebaContent(value.trim());
+                    if (validationError != null) {
+                      return validationError;
+                    }
                     return null;
                   },
                 ),
@@ -218,7 +220,7 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
 
                 // ── Tab / category dropdown ──────────────────────────────
                 DropdownButtonFormField<tab_constants.Tab?>(
-                  value: _selectedTab,
+                  initialValue: _selectedTab,
                   decoration: const InputDecoration(
                     labelText: '板块',
                     hintText: '选择板块（可选）',

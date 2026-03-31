@@ -36,7 +36,7 @@ class ReplyMessage {
       threadId: _parseInt(json['thread_id']),
       postId: _parseInt(json['post_id']),
       title: json['title'] as String? ?? '',
-      unread: _parseInt(json['is_unread']),
+      unread: _parseInt(json['unread'] ?? json['is_unread']),
       content: json['content'] as String? ?? '',
       quoteContent: json['quote_content'] as String? ?? '',
     );
@@ -46,13 +46,13 @@ class ReplyMessage {
   bool get isUnread => unread != 0;
 
   Map<String, dynamic> toJson() => {
-        'thread_id': threadId,
-        'post_id': postId,
-        'title': title,
-        'is_unread': unread,
-        'content': content,
-        'quote_content': quoteContent,
-      };
+    'thread_id': threadId,
+    'post_id': postId,
+    'title': title,
+    'is_unread': unread,
+    'content': content,
+    'quote_content': quoteContent,
+  };
 
   @override
   String toString() =>

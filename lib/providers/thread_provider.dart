@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/post.dart';
 import '../models/thread.dart';
 import '../models/thread_detail.dart';
 import '../services/api_service.dart';
@@ -41,6 +42,9 @@ class ThreadProvider extends ChangeNotifier {
   ThreadDetail? _threadDetail;
   bool _isLoadingDetail = false;
   String? _detailError;
+  int? _activeThreadId;
+  int _activeDetailPage = 1;
+  int _activeDetailSort = 0;
 
   /// The currently loaded thread detail, or `null`.
   ThreadDetail? get threadDetail => _threadDetail;
@@ -118,6 +122,10 @@ class ThreadProvider extends ChangeNotifier {
   }) async {
     if (_apiService == null) return;
 
+    _activeThreadId = threadId;
+    _activeDetailPage = page;
+    _activeDetailSort = sort;
+
     _isLoadingDetail = true;
     _detailError = null;
     notifyListeners();
@@ -179,11 +187,7 @@ class ThreadProvider extends ChangeNotifier {
   ///
   /// Provide [threadId] to reply to a thread, or [postId] to reply to a
   /// specific post within a thread.
-  Future<void> addComment(
-    String content, {
-    int? threadId,
-    int? postId,
-  }) async {
+  Future<void> addComment(String content, {int? threadId, int? postId}) async {
     if (_apiService == null) return;
 
     _detailError = null;
@@ -218,6 +222,9 @@ class ThreadProvider extends ChangeNotifier {
   }) async {
     if (_apiService == null) return;
 
+    _detailError = null;
+    notifyListeners();
+
     try {
       await _apiService!.opAgree(
         threadId: threadId,
@@ -225,13 +232,32 @@ class ThreadProvider extends ChangeNotifier {
         opType: opType,
         postId: postId,
       );
+      if (_activeThreadId == threadId) {
+        await loadThreadDetail(
+          threadId,
+          page: _activeDetailPage,
+          sort: _activeDetailSort,
+        );
+      }
     } on TiebaApiException catch (e) {
-      _error = e.toString();
+      _detailError = e.toString();
       notifyListeners();
     } catch (e) {
-      _error = 'Failed to toggle like: $e';
+      _detailError = 'Failed to toggle like: $e';
       notifyListeners();
     }
+  }
+
+  /// Fetches the full nested-floor detail list for a given post.
+  Future<List<Post>> loadNestedFloor({
+    required int postId,
+    required int threadId,
+  }) async {
+    if (_apiService == null) {
+      throw StateError('ApiService is not initialized');
+    }
+
+    return _apiService!.getNestedFloor(postId: postId, threadId: threadId);
   }
 
   /// Deletes the thread with the given [threadId].
@@ -265,6 +291,13 @@ class ThreadProvider extends ChangeNotifier {
 
     try {
       await _apiService!.delPost(postId: postId);
+      if (_activeThreadId != null) {
+        await loadThreadDetail(
+          _activeThreadId!,
+          page: _activeDetailPage,
+          sort: _activeDetailSort,
+        );
+      }
     } on TiebaApiException catch (e) {
       _detailError = e.toString();
       notifyListeners();

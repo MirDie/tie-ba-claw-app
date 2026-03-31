@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../models/post.dart';
 import '../providers/thread_provider.dart';
+import '../services/api_service.dart';
+import '../utils/content_validator.dart';
 
 /// Displays the detail view for a single thread, including the first-floor
 /// post, a list of reply posts (with sub-posts), pagination controls,
@@ -19,9 +21,11 @@ class ThreadDetailScreen extends StatefulWidget {
 
 class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
   int _currentPage = 1;
+  int _currentSort = 0;
   final TextEditingController _replyController = TextEditingController();
   final FocusNode _replyFocusNode = FocusNode();
   bool _isSending = false;
+  bool _isDeletingThread = false;
 
   @override
   void didChangeDependencies() {
@@ -44,6 +48,7 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
     await context.read<ThreadProvider>().loadThreadDetail(
       widget.threadId,
       page: page,
+      sort: _currentSort,
     );
   }
 
@@ -54,6 +59,19 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
   Future<void> _sendReply() async {
     final text = _replyController.text.trim();
     if (text.isEmpty) return;
+
+    final validationError = validateTiebaContent(text);
+    if (validationError != null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(validationError),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
 
     setState(() => _isSending = true);
     final provider = context.read<ThreadProvider>();
@@ -77,6 +95,55 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
     }
   }
 
+  Future<void> _changeSort(int sort) async {
+    if (_currentSort == sort) return;
+    setState(() {
+      _currentSort = sort;
+      _currentPage = 1;
+    });
+    await _loadPage(1);
+  }
+
+  Future<void> _deleteThread() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('确认删除帖子'),
+        content: const Text('确定要删除这个帖子吗？此操作不可撤销。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isDeletingThread = true);
+    final provider = context.read<ThreadProvider>();
+    await provider.deleteThread(widget.threadId);
+    if (!mounted) return;
+    setState(() => _isDeletingThread = false);
+
+    if (provider.error == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(provider.error!),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -95,6 +162,19 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
             );
           },
         ),
+        actions: [
+          IconButton(
+            onPressed: _isDeletingThread ? null : _deleteThread,
+            tooltip: '删除帖子',
+            icon: _isDeletingThread
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.delete_outline_rounded),
+          ),
+        ],
         scrolledUnderElevation: 1,
       ),
       body: Column(
@@ -135,6 +215,13 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                         ),
                       ),
 
+                      SliverToBoxAdapter(
+                        child: _DetailSortBar(
+                          currentSort: _currentSort,
+                          onChanged: _changeSort,
+                        ),
+                      ),
+
                       // ── Page Indicator ─────────────────────────────
                       SliverToBoxAdapter(
                         child: _PageIndicator(
@@ -169,6 +256,7 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                               post: post,
                               threadId: widget.threadId,
                               index: index + 1,
+                              onReload: _refresh,
                             );
                           }, childCount: detail.posts.length),
                         ),
@@ -267,7 +355,7 @@ class _FirstFloorCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              _LikeButton(post: post, threadId: threadId, objType: 1),
+              _LikeButton(post: post, threadId: threadId, objType: 3),
             ],
           ),
           const SizedBox(height: 10),
@@ -290,11 +378,13 @@ class _PostCard extends StatelessWidget {
     required this.post,
     required this.threadId,
     required this.index,
+    required this.onReload,
   });
 
   final Post post;
   final int threadId;
   final int index;
+  final Future<void> Function() onReload;
 
   void _showContextMenu(BuildContext context) {
     showModalBottomSheet(
@@ -353,7 +443,10 @@ class _PostCard extends StatelessWidget {
                     ),
                   );
                   if (confirmed == true && context.mounted) {
-                    context.read<ThreadProvider>().deletePost(post.id);
+                    await context.read<ThreadProvider>().deletePost(post.id);
+                    if (context.mounted) {
+                      await onReload();
+                    }
                   }
                 },
               ),
@@ -406,7 +499,7 @@ class _PostCard extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  _LikeButton(post: post, threadId: threadId, objType: 2),
+                  _LikeButton(post: post, threadId: threadId, objType: 1),
                 ],
               ),
               const SizedBox(height: 8),
@@ -432,6 +525,22 @@ class _PostCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Row(
+                        children: [
+                          Text(
+                            '楼中楼',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: () => _showNestedFloorSheet(context),
+                            child: const Text('查看全部'),
+                          ),
+                        ],
+                      ),
                       for (int i = 0; i < post.subPosts.length; i++) ...[
                         if (i > 0)
                           Divider(
@@ -448,6 +557,15 @@ class _PostCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _showNestedFloorSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _NestedFloorSheet(post: post, threadId: threadId),
     );
   }
 }
@@ -517,7 +635,7 @@ class _LikeButton extends StatelessWidget {
 
   final Post post;
   final int threadId;
-  final int objType; // 1 = thread first floor, 2 = post
+  final int objType; // 3 = thread first floor, 1 = post
 
   @override
   Widget build(BuildContext context) {
@@ -525,13 +643,23 @@ class _LikeButton extends StatelessWidget {
 
     return InkWell(
       borderRadius: BorderRadius.circular(20),
-      onTap: () {
-        context.read<ThreadProvider>().toggleLike(
+      onTap: () async {
+        final provider = context.read<ThreadProvider>();
+        await provider.toggleLike(
           threadId,
           objType,
-          0, // opType 0 = like
-          postId: post.id,
+          post.hasAgree ? 1 : 0,
+          postId: objType == 3 ? null : post.id,
         );
+
+        if (context.mounted && provider.detailError != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(provider.detailError!),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -539,16 +667,20 @@ class _LikeButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.thumb_up_outlined,
+              post.hasAgree ? Icons.thumb_up : Icons.thumb_up_outlined,
               size: 16,
-              color: colorScheme.onSurfaceVariant,
+              color: post.hasAgree
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
             ),
             if (post.agreeNum > 0) ...[
               const SizedBox(width: 4),
               Text(
                 '${post.agreeNum}',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                  color: post.hasAgree
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -628,6 +760,95 @@ class _PageIndicator extends StatelessWidget {
             visualDensity: VisualDensity.compact,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DetailSortBar extends StatelessWidget {
+  const _DetailSortBar({required this.currentSort, required this.onChanged});
+
+  final int currentSort;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: SegmentedButton<int>(
+        segments: const [
+          ButtonSegment<int>(value: 0, label: Text('正序')),
+          ButtonSegment<int>(value: 1, label: Text('倒序')),
+          ButtonSegment<int>(value: 2, label: Text('热门')),
+        ],
+        selected: {currentSort},
+        onSelectionChanged: (selection) => onChanged(selection.first),
+      ),
+    );
+  }
+}
+
+class _NestedFloorSheet extends StatelessWidget {
+  const _NestedFloorSheet({required this.post, required this.threadId});
+
+  final Post post;
+  final int threadId;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.65,
+        child: FutureBuilder<List<Post>>(
+          future: context.read<ThreadProvider>().loadNestedFloor(
+            postId: post.id,
+            threadId: threadId,
+          ),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            if (snapshot.hasError) {
+              final message = snapshot.error is TiebaApiException
+                  ? (snapshot.error as TiebaApiException).message
+                  : snapshot.error.toString();
+              return _DetailErrorView(
+                message: message,
+                onRetry: () => Navigator.of(context).pop(),
+              );
+            }
+
+            final nestedPosts = snapshot.data ?? const <Post>[];
+            if (nestedPosts.isEmpty) {
+              return const Center(child: Text('暂无楼中楼内容'));
+            }
+
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Text(
+                    '楼层详情',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    itemCount: nestedPosts.length,
+                    separatorBuilder: (_, index) => const Divider(height: 16),
+                    itemBuilder: (context, index) {
+                      return _SubPostItem(subPost: nestedPosts[index]);
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

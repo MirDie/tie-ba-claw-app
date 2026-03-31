@@ -50,13 +50,16 @@ class ThreadDetail {
 
     // Parse title – may come from a nested thread object or top-level.
     final thread = json['thread'] as Map<String, dynamic>?;
-    final title = thread?['title'] as String? ??
+    final title =
+        thread?['title'] as String? ??
+        firstFloorJson?['title'] as String? ??
         json['title'] as String? ??
         '';
 
     // Parse post list.
     final postListRaw = json['post_list'] as List<dynamic>?;
-    final posts = postListRaw
+    final posts =
+        postListRaw
             ?.map((e) => Post.fromJson(e as Map<String, dynamic>))
             .toList(growable: false) ??
         const [];
@@ -72,15 +75,15 @@ class ThreadDetail {
   }
 
   Map<String, dynamic> toJson() => {
-        'page': {
-          'current_page': currentPage,
-          'total_page': totalPage,
-          'has_more': hasMore ? 1 : 0,
-        },
-        'first_floor': firstFloor.toJson(),
-        'thread': {'title': title},
-        'post_list': posts.map((p) => p.toJson()).toList(growable: false),
-      };
+    'page': {
+      'current_page': currentPage,
+      'total_page': totalPage,
+      'has_more': hasMore ? 1 : 0,
+    },
+    'first_floor': firstFloor.toJson(),
+    'thread': {'title': title},
+    'post_list': posts.map((p) => p.toJson()).toList(growable: false),
+  };
 
   @override
   String toString() =>

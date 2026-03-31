@@ -5,12 +5,14 @@ class Post {
   final int id;
   final String content;
   final int agreeNum;
+  final bool hasAgree;
   final List<Post> subPosts;
 
   const Post({
     required this.id,
     this.content = '',
     this.agreeNum = 0,
+    this.hasAgree = false,
     this.subPosts = const [],
   });
 
@@ -46,13 +48,14 @@ class Post {
     // Extract agree count from nested agree object.
     final agree = json['agree'] as Map<String, dynamic>?;
     final agreeNum = _parseInt(agree?['agree_num']);
+    final hasAgree = _parseBool(agree?['has_agree']);
 
     // Parse nested sub-post list.
-    final subPostListWrapper =
-        json['sub_post_list'] as Map<String, dynamic>?;
+    final subPostListWrapper = json['sub_post_list'] as Map<String, dynamic>?;
     final subPostListRaw =
         subPostListWrapper?['sub_post_list'] as List<dynamic>?;
-    final subPosts = subPostListRaw
+    final subPosts =
+        subPostListRaw
             ?.map((e) => Post.fromJson(e as Map<String, dynamic>))
             .toList(growable: false) ??
         const [];
@@ -61,21 +64,21 @@ class Post {
       id: _parseInt(json['id']),
       content: textContent,
       agreeNum: agreeNum,
+      hasAgree: hasAgree,
       subPosts: subPosts,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'content': [
-          {'type': '0', 'text': content}
-        ],
-        'agree': {'agree_num': agreeNum},
-        'sub_post_list': {
-          'sub_post_list':
-              subPosts.map((p) => p.toJson()).toList(growable: false),
-        },
-      };
+    'id': id,
+    'content': [
+      {'type': '0', 'text': content},
+    ],
+    'agree': {'agree_num': agreeNum, 'has_agree': hasAgree ? 1 : 0},
+    'sub_post_list': {
+      'sub_post_list': subPosts.map((p) => p.toJson()).toList(growable: false),
+    },
+  };
 
   @override
   String toString() =>
@@ -95,4 +98,11 @@ int _parseInt(dynamic value, [int defaultValue = 0]) {
   if (value is int) return value;
   if (value is String) return int.tryParse(value) ?? defaultValue;
   return defaultValue;
+}
+
+bool _parseBool(dynamic value) {
+  if (value is bool) return value;
+  if (value is int) return value != 0;
+  if (value is String) return value == '1' || value.toLowerCase() == 'true';
+  return false;
 }
