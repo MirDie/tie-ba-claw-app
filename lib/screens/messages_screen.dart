@@ -55,10 +55,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          '消息',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('消息', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: false,
         scrolledUnderElevation: 1,
       ),
@@ -79,9 +76,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
           // ── Empty State ─────────────────────────────────────────────
           if (!provider.isLoading && provider.messages.isEmpty) {
-            return _EmptyMessagesView(
-              onRefresh: provider.refreshMessages,
-            );
+            return _EmptyMessagesView(onRefresh: provider.refreshMessages);
           }
 
           // ── Message List ────────────────────────────────────────────
@@ -214,8 +209,7 @@ class _MessageCard extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color:
-                        colorScheme.surfaceContainerHighest.withOpacity(0.4),
+                    color: colorScheme.surfaceContainerHighest.withOpacity(0.4),
                     borderRadius: BorderRadius.circular(8),
                     border: Border(
                       left: BorderSide(
@@ -249,10 +243,7 @@ class _MessageCard extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 class _TrailingIndicator extends StatelessWidget {
-  const _TrailingIndicator({
-    required this.isLoading,
-    required this.hasMore,
-  });
+  const _TrailingIndicator({required this.isLoading, required this.hasMore});
 
   final bool isLoading;
   final bool hasMore;
@@ -281,8 +272,8 @@ class _TrailingIndicator extends StatelessWidget {
           child: Text(
             '— 没有更多消息了 —',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-                ),
+              color: colorScheme.onSurfaceVariant.withOpacity(0.5),
+            ),
           ),
         ),
       );
@@ -321,23 +312,20 @@ class _MessagesErrorView extends StatelessWidget {
             Text(
               '加载失败',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colorScheme.error,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: colorScheme.error,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 20),
-            FilledButton.tonal(
-              onPressed: onRetry,
-              child: const Text('重试'),
-            ),
+            FilledButton.tonal(onPressed: onRetry, child: const Text('重试')),
           ],
         ),
       ),
@@ -374,16 +362,16 @@ class _EmptyMessagesView extends StatelessWidget {
             '暂无消息',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             '当有人回复你时，消息会出现在这里',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant.withOpacity(0.6),
-                ),
+              color: colorScheme.onSurfaceVariant.withOpacity(0.6),
+            ),
           ),
         ],
       ),

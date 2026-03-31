@@ -34,10 +34,7 @@ class _ThreadListScreenState extends State<ThreadListScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          '贴吧',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('贴吧', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: false,
         scrolledUnderElevation: 1,
         actions: [
@@ -61,9 +58,7 @@ class _ThreadListScreenState extends State<ThreadListScreen> {
       body: Column(
         children: [
           // ── Sort Toggle ──────────────────────────────────────────────
-          _SortToggle(
-            colorScheme: colorScheme,
-          ),
+          _SortToggle(colorScheme: colorScheme),
           const Divider(height: 1),
 
           // ── Thread List ──────────────────────────────────────────────
@@ -72,9 +67,7 @@ class _ThreadListScreenState extends State<ThreadListScreen> {
               builder: (context, provider, _) {
                 // Loading state
                 if (provider.isLoading && provider.threads.isEmpty) {
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
+                  return const Center(child: CircularProgressIndicator());
                 }
 
                 // Error state
@@ -178,11 +171,7 @@ class _ThreadCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
-          Navigator.pushNamed(
-            context,
-            '/thread-detail',
-            arguments: thread.id,
-          );
+          Navigator.pushNamed(context, '/thread-detail', arguments: thread.id);
         },
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -193,7 +182,7 @@ class _ThreadCard extends StatelessWidget {
               Text(
                 thread.title,
                 style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   height: 1.3,
                 ),
                 maxLines: 2,
@@ -301,9 +290,7 @@ class _StatChip extends StatelessWidget {
         const SizedBox(width: 3),
         Text(
           value,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: color,
-              ),
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
         ),
       ],
     );
@@ -339,23 +326,20 @@ class _ErrorView extends StatelessWidget {
             Text(
               '加载失败',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colorScheme.error,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: colorScheme.error,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 20),
-            FilledButton.tonal(
-              onPressed: onRetry,
-              child: const Text('重试'),
-            ),
+            FilledButton.tonal(onPressed: onRetry, child: const Text('重试')),
           ],
         ),
       ),
@@ -391,16 +375,16 @@ class _EmptyView extends StatelessWidget {
             '还没有帖子',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             '下拉刷新或点击右下角按钮发布新帖',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant.withOpacity(0.7),
-                ),
+              color: colorScheme.onSurfaceVariant.withOpacity(0.7),
+            ),
           ),
         ],
       ),

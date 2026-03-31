@@ -95,7 +95,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: Text(message),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        backgroundColor: isError ? colorScheme.error : colorScheme.inverseSurface,
+        backgroundColor: isError
+            ? colorScheme.error
+            : colorScheme.inverseSurface,
       ),
     );
   }
@@ -165,7 +167,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ? const SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2.5),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                              ),
                             )
                           : const Text('保存昵称'),
                     ),
@@ -243,7 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               textStyle: const TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
@@ -277,7 +281,7 @@ class _SectionHeader extends StatelessWidget {
         Text(
           title,
           style: textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
             color: colorScheme.primary,
           ),
         ),

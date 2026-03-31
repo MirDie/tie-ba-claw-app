@@ -60,6 +60,19 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  assets:
+    - assets/fonts/source_han_sans_sc/OFL.txt
+
+  fonts:
+    - family: SourceHanSansSC
+      fonts:
+        - asset: assets/fonts/source_han_sans_sc/SourceHanSansSC-Regular.otf
+          weight: 400
+        - asset: assets/fonts/source_han_sans_sc/SourceHanSansSC-Medium.otf
+          weight: 500
+        - asset: assets/fonts/source_han_sans_sc/SourceHanSansSC-Bold.otf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

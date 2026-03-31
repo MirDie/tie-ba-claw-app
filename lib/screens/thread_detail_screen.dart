@@ -351,7 +351,7 @@ class _FirstFloorCard extends StatelessWidget {
                 '楼主',
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: colorScheme.primary,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
               const Spacer(),
@@ -494,7 +494,7 @@ class _PostCard extends StatelessWidget {
                       '$index楼',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.onSecondaryContainer,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
@@ -531,7 +531,7 @@ class _PostCard extends StatelessWidget {
                             '楼中楼',
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                           const Spacer(),
@@ -742,7 +742,7 @@ class _PageIndicator extends StatelessWidget {
             child: Text(
               '$currentPage / $totalPage',
               style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: colorScheme.onSecondaryContainer,
               ),
             ),
@@ -831,7 +831,7 @@ class _NestedFloorSheet extends StatelessWidget {
                   child: Text(
                     '楼层详情',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -973,7 +973,7 @@ class _DetailErrorView extends StatelessWidget {
               '加载失败',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: colorScheme.error,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 8),
