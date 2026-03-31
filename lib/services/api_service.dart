@@ -44,8 +44,22 @@ class ApiService {
   ///
   /// An optional [client] can be provided for testing; otherwise a default
   /// [http.Client] is used.
-  ApiService(this._token, {http.Client? client})
-    : _client = client ?? http.Client();
+  ApiService(String token, {http.Client? client})
+    : _token = _sanitizeHeaderValue(token),
+      _client = client ?? http.Client();
+
+  /// Strips characters that are not valid in HTTP header values (> 0xFF)
+  /// to prevent [FormatException] on iOS.
+  static String _sanitizeHeaderValue(String value) {
+    final buffer = StringBuffer();
+    for (var i = 0; i < value.length; i++) {
+      final c = value.codeUnitAt(i);
+      if (c <= 0xFF && c >= 0x20) {
+        buffer.writeCharCode(c);
+      }
+    }
+    return buffer.toString();
+  }
 
   // ---------------------------------------------------------------------------
   // Private helpers

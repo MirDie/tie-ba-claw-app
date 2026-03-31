@@ -135,6 +135,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       if (value == null || value.trim().isEmpty) {
                         return '请输入 Token';
                       }
+                      final trimmed = value.trim();
+                      for (var i = 0; i < trimmed.length; i++) {
+                        if (trimmed.codeUnitAt(i) > 0x7E) {
+                          return 'Token 格式不正确，请确认只包含英文字符';
+                        }
+                      }
                       return null;
                     },
                   ),
