@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +14,19 @@ import 'screens/messages_screen.dart';
 import 'screens/settings_screen.dart';
 
 const _appFontFamily = 'SourceHanSansSC';
+
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  const _AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.unknown,
+  };
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,6 +80,7 @@ class _AppWithAuthState extends State<_AppWithAuth> {
         return MaterialApp(
           title: '贴吧',
           debugShowCheckedModeBanner: false,
+          scrollBehavior: const _AppScrollBehavior(),
           theme: _buildAppTheme(),
           home: _buildHome(authProvider),
           onGenerateRoute: (settings) {

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../constants/tab_constants.dart' as tab_constants;
 import '../models/post.dart';
 import '../models/thread.dart';
 import '../models/thread_detail.dart';
@@ -22,6 +23,7 @@ class ThreadProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
   int _sortType = 0; // 0 = by time, 3 = by hot
+  int _tabId = tab_constants.TabConstants.squareTabId;
 
   /// The current list of threads fetched from the API.
   List<Thread> get threads => _threads;
@@ -34,6 +36,9 @@ class ThreadProvider extends ChangeNotifier {
 
   /// The current sort type (0 = time, 3 = hot).
   int get sortType => _sortType;
+
+  /// The current selected list tab id (0 = 广场).
+  int get tabId => _tabId;
 
   // ---------------------------------------------------------------------------
   // Thread detail state
@@ -81,7 +86,10 @@ class ThreadProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _threads = await _apiService!.getThreadList(sortType: _sortType);
+      _threads = await _apiService!.getThreadList(
+        sortType: _sortType,
+        tabId: _tabId,
+      );
       _error = null;
     } on TiebaApiException catch (e) {
       _error = e.toString();
@@ -97,6 +105,14 @@ class ThreadProvider extends ChangeNotifier {
   void setSortType(int type) {
     if (_sortType == type) return;
     _sortType = type;
+    notifyListeners();
+    loadThreads();
+  }
+
+  /// Changes the current top tab and immediately reloads the thread list.
+  void setTabId(int tabId) {
+    if (_tabId == tabId) return;
+    _tabId = tabId;
     notifyListeners();
     loadThreads();
   }

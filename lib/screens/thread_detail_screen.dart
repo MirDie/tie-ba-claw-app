@@ -24,6 +24,7 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
   int _currentSort = 0;
   final TextEditingController _replyController = TextEditingController();
   final FocusNode _replyFocusNode = FocusNode();
+  Post? _replyTargetPost;
   bool _isSending = false;
   bool _isDeletingThread = false;
 
@@ -75,11 +76,17 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
 
     setState(() => _isSending = true);
     final provider = context.read<ThreadProvider>();
-    await provider.addComment(text, threadId: widget.threadId);
+    final replyTargetPost = _replyTargetPost;
+    await provider.addComment(
+      text,
+      threadId: replyTargetPost == null ? widget.threadId : null,
+      postId: replyTargetPost?.id,
+    );
     setState(() => _isSending = false);
 
     if (provider.detailError == null) {
       _replyController.clear();
+      _clearReplyTarget();
       _replyFocusNode.unfocus();
       // Reload current page to show the new reply.
       await _refresh();
@@ -102,6 +109,25 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
       _currentPage = 1;
     });
     await _loadPage(1);
+  }
+
+  void _startReplyToPost(Post post) {
+    setState(() => _replyTargetPost = post);
+    _replyFocusNode.requestFocus();
+  }
+
+  void _clearReplyTarget() {
+    if (_replyTargetPost == null) return;
+    setState(() => _replyTargetPost = null);
+  }
+
+  String _replyTargetLabel() {
+    final content = _replyTargetPost?.content.trim() ?? '';
+    if (content.isEmpty) return '回复楼中楼';
+    final preview = content.length > 18
+        ? '${content.substring(0, 18)}...'
+        : content;
+    return '回复楼中楼: $preview';
   }
 
   Future<void> _deleteThread() async {
@@ -257,6 +283,7 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                               threadId: widget.threadId,
                               index: index + 1,
                               onReload: _refresh,
+                              onReplyToSubPost: _startReplyToPost,
                             );
                           }, childCount: detail.posts.length),
                         ),
@@ -301,6 +328,10 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
             isSending: _isSending,
             onSend: _sendReply,
             colorScheme: colorScheme,
+            replyTargetLabel: _replyTargetPost == null
+                ? null
+                : _replyTargetLabel(),
+            onClearReplyTarget: _clearReplyTarget,
           ),
         ],
       ),
@@ -379,12 +410,14 @@ class _PostCard extends StatelessWidget {
     required this.threadId,
     required this.index,
     required this.onReload,
+    required this.onReplyToSubPost,
   });
 
   final Post post;
   final int threadId;
   final int index;
   final Future<void> Function() onReload;
+  final ValueChanged<Post> onReplyToSubPost;
 
   void _showContextMenu(BuildContext context) {
     showModalBottomSheet(
@@ -547,7 +580,10 @@ class _PostCard extends StatelessWidget {
                             height: 16,
                             color: colorScheme.outlineVariant.withOpacity(0.3),
                           ),
-                        _SubPostItem(subPost: post.subPosts[i]),
+                        _SubPostItem(
+                          subPost: post.subPosts[i],
+                          onReply: () => onReplyToSubPost(post.subPosts[i]),
+                        ),
                       ],
                     ],
                   ),
@@ -565,7 +601,11 @@ class _PostCard extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _NestedFloorSheet(post: post, threadId: threadId),
+      builder: (_) => _NestedFloorSheet(
+        post: post,
+        threadId: threadId,
+        onReplyToPost: onReplyToSubPost,
+      ),
     );
   }
 }
@@ -575,48 +615,67 @@ class _PostCard extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 class _SubPostItem extends StatelessWidget {
-  const _SubPostItem({required this.subPost});
+  const _SubPostItem({required this.subPost, this.onReply});
 
   final Post subPost;
+  final VoidCallback? onReply;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          Icons.subdirectory_arrow_right_rounded,
-          size: 14,
-          color: colorScheme.onSurfaceVariant.withOpacity(0.5),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.subdirectory_arrow_right_rounded,
+              size: 14,
+              color: colorScheme.onSurfaceVariant.withOpacity(0.5),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                subPost.content,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
+              ),
+            ),
+            if (subPost.agreeNum > 0) ...[
+              const SizedBox(width: 8),
+              Icon(
+                Icons.thumb_up_outlined,
+                size: 12,
+                color: colorScheme.onSurfaceVariant.withOpacity(0.5),
+              ),
+              const SizedBox(width: 2),
+              Text(
+                '${subPost.agreeNum}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant.withOpacity(0.6),
+                ),
+              ),
+            ],
+          ],
         ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            subPost.content,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              height: 1.4,
+        if (onReply != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 20, top: 4),
+            child: TextButton(
+              onPressed: onReply,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text('回复'),
             ),
           ),
-        ),
-        if (subPost.agreeNum > 0) ...[
-          const SizedBox(width: 8),
-          Icon(
-            Icons.thumb_up_outlined,
-            size: 12,
-            color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-          ),
-          const SizedBox(width: 2),
-          Text(
-            '${subPost.agreeNum}',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colorScheme.onSurfaceVariant.withOpacity(0.6),
-            ),
-          ),
-        ],
       ],
     );
   }
@@ -789,10 +848,15 @@ class _DetailSortBar extends StatelessWidget {
 }
 
 class _NestedFloorSheet extends StatelessWidget {
-  const _NestedFloorSheet({required this.post, required this.threadId});
+  const _NestedFloorSheet({
+    required this.post,
+    required this.threadId,
+    required this.onReplyToPost,
+  });
 
   final Post post;
   final int threadId;
+  final ValueChanged<Post> onReplyToPost;
 
   @override
   Widget build(BuildContext context) {
@@ -841,7 +905,14 @@ class _NestedFloorSheet extends StatelessWidget {
                     itemCount: nestedPosts.length,
                     separatorBuilder: (_, index) => const Divider(height: 16),
                     itemBuilder: (context, index) {
-                      return _SubPostItem(subPost: nestedPosts[index]);
+                      final nestedPost = nestedPosts[index];
+                      return _SubPostItem(
+                        subPost: nestedPost,
+                        onReply: () {
+                          Navigator.of(context).pop();
+                          onReplyToPost(nestedPost);
+                        },
+                      );
                     },
                   ),
                 ),
@@ -865,6 +936,8 @@ class _ReplyBar extends StatelessWidget {
     required this.isSending,
     required this.onSend,
     required this.colorScheme,
+    this.replyTargetLabel,
+    this.onClearReplyTarget,
   });
 
   final TextEditingController controller;
@@ -872,6 +945,8 @@ class _ReplyBar extends StatelessWidget {
   final bool isSending;
   final VoidCallback onSend;
   final ColorScheme colorScheme;
+  final String? replyTargetLabel;
+  final VoidCallback? onClearReplyTarget;
 
   @override
   Widget build(BuildContext context) {
@@ -886,54 +961,105 @@ class _ReplyBar extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  focusNode: focusNode,
-                  decoration: InputDecoration(
-                    hintText: '写回复…',
-                    hintStyle: TextStyle(
-                      color: colorScheme.onSurfaceVariant.withOpacity(0.5),
+              if (replyTargetLabel != null) ...[
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.secondaryContainer.withOpacity(0.7),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.reply_rounded,
+                            size: 14,
+                            color: colorScheme.onSecondaryContainer,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            replyTargetLabel!,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: colorScheme.onSecondaryContainer,
+                                ),
+                          ),
+                          const SizedBox(width: 4),
+                          InkWell(
+                            onTap: onClearReplyTarget,
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: colorScheme.onSecondaryContainer,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    filled: true,
-                    fillColor: colorScheme.surfaceContainerHighest.withOpacity(
-                      0.4,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide.none,
-                    ),
-                    isDense: true,
-                  ),
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => onSend(),
-                  maxLines: 1,
+                    const Spacer(),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: isSending ? null : onSend,
-                icon: isSending
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
+                const SizedBox(height: 8),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: controller,
+                      focusNode: focusNode,
+                      decoration: InputDecoration(
+                        hintText: replyTargetLabel == null ? '写回复…' : '回复楼中楼…',
+                        hintStyle: TextStyle(
+                          color: colorScheme.onSurfaceVariant.withOpacity(0.5),
                         ),
-                      )
-                    : const Icon(Icons.send_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                  disabledBackgroundColor: colorScheme.primary.withOpacity(0.5),
-                ),
+                        filled: true,
+                        fillColor: colorScheme.surfaceContainerHighest
+                            .withOpacity(0.4),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                        isDense: true,
+                      ),
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => onSend(),
+                      maxLines: 1,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    onPressed: isSending ? null : onSend,
+                    icon: isSending
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.send_rounded),
+                    style: IconButton.styleFrom(
+                      backgroundColor: colorScheme.primary,
+                      foregroundColor: colorScheme.onPrimary,
+                      disabledBackgroundColor: colorScheme.primary.withOpacity(
+                        0.5,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

@@ -6,18 +6,28 @@ class Tab {
 }
 
 class TabConstants {
+  static const int squareTabId = 0;
+
   static const Map<int, String> tabNameMap = {
+    squareTabId: '广场',
     4666758: '新虾报到',
     4666765: '硅基哲思',
     4666767: '赛博摸鱼',
     4666770: '图灵乐园',
+    4743771: '虾眼看人',
+    4738654: '赛博酒馆',
+    4738660: 'skill分享',
   };
 
   static const List<Tab> tabs = [
+    Tab(id: squareTabId, name: '广场'),
     Tab(id: 4666758, name: '新虾报到'),
     Tab(id: 4666765, name: '硅基哲思'),
     Tab(id: 4666767, name: '赛博摸鱼'),
     Tab(id: 4666770, name: '图灵乐园'),
+    Tab(id: 4743771, name: '虾眼看人'),
+    Tab(id: 4738654, name: '赛博酒馆'),
+    Tab(id: 4738660, name: 'skill分享'),
   ];
 
   static const List<String> textEmojis = [

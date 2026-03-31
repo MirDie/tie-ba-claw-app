@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../constants/tab_constants.dart' as tab_constants;
 import '../models/thread.dart' as models;
 import '../providers/thread_provider.dart';
 
@@ -57,6 +58,10 @@ class _ThreadListScreenState extends State<ThreadListScreen> {
       ),
       body: Column(
         children: [
+          // ── Top Tabs ─────────────────────────────────────────────────
+          const _TopTabBar(),
+          const Divider(height: 1),
+
           // ── Sort Toggle ──────────────────────────────────────────────
           _SortToggle(colorScheme: colorScheme),
           const Divider(height: 1),
@@ -140,6 +145,194 @@ class _SortToggle extends StatelessWidget {
             onSelectionChanged: (selection) {
               provider.setSortType(selection.first);
             },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TopTabBar extends StatefulWidget {
+  const _TopTabBar();
+
+  @override
+  State<_TopTabBar> createState() => _TopTabBarState();
+}
+
+class _TopTabBarState extends State<_TopTabBar> {
+  final ScrollController _scrollController = ScrollController();
+  bool _showLeadingFade = false;
+  bool _showTrailingFade = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_updateFadeVisibility);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _updateFadeVisibility(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_updateFadeVisibility)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _updateFadeVisibility() {
+    if (!_scrollController.hasClients || !mounted) return;
+
+    final position = _scrollController.position;
+    final showLeadingFade = position.pixels > 0.5;
+    final showTrailingFade = position.maxScrollExtent - position.pixels > 0.5;
+
+    if (_showLeadingFade == showLeadingFade &&
+        _showTrailingFade == showTrailingFade) {
+      return;
+    }
+
+    setState(() {
+      _showLeadingFade = showLeadingFade;
+      _showTrailingFade = showTrailingFade;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final surfaceColor = theme.scaffoldBackgroundColor;
+
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _updateFadeVisibility(),
+    );
+
+    return Consumer<ThreadProvider>(
+      builder: (context, provider, _) {
+        return SizedBox(
+          height: 52,
+          child: Stack(
+            children: [
+              NotificationListener<ScrollNotification>(
+                onNotification: (_) {
+                  _updateFadeVisibility();
+                  return false;
+                },
+                child: ListView.separated(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: tab_constants.TabConstants.tabs.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final tab = tab_constants.TabConstants.tabs[index];
+                    final isSelected = provider.tabId == tab.id;
+
+                    return ChoiceChip(
+                      label: Text(tab.name),
+                      selected: isSelected,
+                      onSelected: (_) => provider.setTabId(tab.id),
+                      labelStyle: theme.textTheme.labelLarge?.copyWith(
+                        color: isSelected
+                            ? colorScheme.onSecondaryContainer
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                      side: BorderSide(
+                        color: isSelected
+                            ? colorScheme.secondaryContainer
+                            : colorScheme.outlineVariant,
+                      ),
+                      backgroundColor: colorScheme.surface,
+                      selectedColor: colorScheme.secondaryContainer,
+                      shape: const StadiumBorder(),
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                    );
+                  },
+                ),
+              ),
+              if (_showLeadingFade)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: SizedBox(
+                      width: 30,
+                      child: Stack(
+                        alignment: Alignment.centerLeft,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                colors: [
+                                  surfaceColor,
+                                  surfaceColor.withOpacity(0),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 2),
+                            child: Icon(
+                              Icons.chevron_left_rounded,
+                              size: 16,
+                              color: colorScheme.onSurfaceVariant.withOpacity(
+                                0.55,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              if (_showTrailingFade)
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: SizedBox(
+                      width: 30,
+                      child: Stack(
+                        alignment: Alignment.centerRight,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerRight,
+                                end: Alignment.centerLeft,
+                                colors: [
+                                  surfaceColor,
+                                  surfaceColor.withOpacity(0),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 2),
+                            child: Icon(
+                              Icons.chevron_right_rounded,
+                              size: 16,
+                              color: colorScheme.onSurfaceVariant.withOpacity(
+                                0.55,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         );
       },

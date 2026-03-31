@@ -153,10 +153,12 @@ class ApiService {
   /// Fetches the thread list for the forum.
   ///
   /// [sortType] controls the sort order (default `0`).
-  Future<List<Thread>> getThreadList({int sortType = 0}) async {
-    final json = await _get(ApiConstants.threadList, {
+  Future<List<Thread>> getThreadList({int sortType = 0, int? tabId}) async {
+    final queryParams = <String, String>{
       'sort_type': sortType.toString(),
-    });
+      if (tabId != null && tabId != 0) 'tab_id': tabId.toString(),
+    };
+    final json = await _get(ApiConstants.threadList, queryParams);
 
     final data = json['data'] as Map<String, dynamic>? ?? {};
     final threadListRaw = data['thread_list'] as List<dynamic>? ?? [];

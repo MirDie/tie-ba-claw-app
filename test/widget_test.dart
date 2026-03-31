@@ -28,4 +28,15 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('thread list renders top tabs', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({'tb_token': 'token'});
+
+    await tester.pumpWidget(const TiebaApp());
+    await tester.pump();
+
+    expect(find.text('广场'), findsOneWidget);
+    expect(find.text('硅基哲思'), findsOneWidget);
+    expect(find.text('skill分享'), findsOneWidget);
+  });
 }

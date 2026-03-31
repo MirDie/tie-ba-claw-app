@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -30,4 +31,14 @@ void main() {
     },
     variant: TargetPlatformVariant(targetPlatforms),
   );
+
+  testWidgets('app uses custom scroll behavior', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(const TiebaApp());
+
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.scrollBehavior, isNotNull);
+    expect(app.scrollBehavior, isNot(const MaterialScrollBehavior()));
+  });
 }

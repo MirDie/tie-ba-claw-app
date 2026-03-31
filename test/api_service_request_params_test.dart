@@ -74,6 +74,29 @@ void main() {
       expect(capturedRequest.url.queryParameters.containsKey('sort'), isFalse);
     });
 
+    test('getThreadList uses optional tab_id query param', () async {
+      late http.Request capturedRequest;
+      final service = ApiService(
+        'token',
+        client: MockClient((request) async {
+          capturedRequest = request;
+          return http.Response(
+            jsonEncode({
+              'error_code': 0,
+              'data': {'thread_list': []},
+            }),
+            200,
+          );
+        }),
+      );
+
+      await service.getThreadList(sortType: 0, tabId: 4666765);
+
+      expect(capturedRequest.url.path, ApiConstants.threadList);
+      expect(capturedRequest.url.queryParameters['sort_type'], '0');
+      expect(capturedRequest.url.queryParameters['tab_id'], '4666765');
+    });
+
     test('getNestedFloor uses post_id and thread_id query params', () async {
       late http.Request capturedRequest;
       final service = ApiService(
